@@ -29,8 +29,28 @@ class OrchestratorClient:
             return {"error": e.code, "message": e.reason}
 
     def register_agent(self, name: str, agent_type: str, config: Dict = None) -> Dict:
+        """Register a new agent.
+
+        Args:
+            name: Agent name (required, non-blank)
+            agent_type: Type of agent
+            config: Optional configuration
+
+        Returns:
+            API response
+
+        Raises:
+            ValueError: If name is blank or whitespace-only
+        """
+        # Validate name is not blank
+        if not name or not name.strip():
+            raise ValueError("Agent name cannot be blank or whitespace-only")
+
+        # Trim the name
+        trimmed_name = name.strip()
+
         return self._request("POST", "/agents", {
-            "name": name,
+            "name": trimmed_name,
             "agent_type": agent_type,
             "config": config or {},
         })
