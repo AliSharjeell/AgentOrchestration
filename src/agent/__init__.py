@@ -4,8 +4,9 @@ from .registry import AgentRegistry
 from .executor import AgentExecutor
 from .runtime import AgentRuntime
 from .sandbox import AgentSandbox
+from .heartbeat_monitor import HeartbeatMonitor, RunState, RunStatus
 
-__all__ = ["AgentRegistry", "AgentExecutor", "AgentRuntime", "AgentSandbox"]
+__all__ = ["AgentRegistry", "AgentExecutor", "AgentRuntime", "AgentSandbox", "HeartbeatMonitor", "RunState", "RunStatus"]
 
 # 2019-02-05T12:34:30 update
 
