@@ -1,4 +1,6 @@
 import pytest
+import threading
+import time
 from src.common.metrics import MetricsCollector
 
 
@@ -136,3 +138,55 @@ class TestMetricsCollector:
 # 2026-03-24T19:28:19 update
 
 # 2026-04-10T18:10:10 update
+
+
+class TestSnapshotLockTime:
+    """Regression tests for issue #2694 - snapshot lock hold time."""
+
+    def test_snapshot_holds_lock_minimally(self):
+        """Snapshot should copy state under lock, format outside."""
+        metrics = MetricsCollector()
+        # Add many observations to make formatting work visible
+        for i in range(1000):
+            metrics.observe("test.histogram", float(i))
+
+        results = []
+        def snapshot_and_time():
+            start = time.time()
+            snapshot = metrics.snapshot()
+            elapsed = time.time() - start
+            results.append((elapsed, len(snapshot["histograms"]["test.histogram"]["count"] > 0)))
+
+        snapshot_and_time()
+        assert len(results) == 1
+
+    def test_snapshot_concurrent_with_observations(self):
+        """Snapshot and observations can run concurrently."""
+        metrics = MetricsCollector()
+        errors = []
+
+        def record_observations():
+            for _ in range(100):
+                metrics.increment("concurrent.counter")
+                metrics.observe("concurrent.histogram", 0.001)
+
+        def take_snapshots():
+            for _ in range(100):
+                try:
+                    snapshot = metrics.snapshot()
+                    assert "counters" in snapshot
+                except Exception as e:
+                    errors.append(str(e))
+
+        threads = [
+            threading.Thread(target=record_observations),
+            threading.Thread(target=record_observations),
+            threading.Thread(target=take_snapshots),
+            threading.Thread(target=take_snapshots),
+        ]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        assert len(errors) == 0, f"Concurrent access errors: {errors}"

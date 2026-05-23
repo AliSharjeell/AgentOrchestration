@@ -39,13 +39,26 @@ class MetricsCollector:
         return 0.0
 
     def snapshot(self) -> Dict:
+        # Copy state under lock, then format outside to minimize lock hold time
         with self._lock:
-            return {
+            state = {
                 "counters": dict(self._counters),
                 "gauges": dict(self._gauges),
-                "histograms": {k: {"count": len(v), "sum": sum(v), "avg": sum(v) / len(v) if v else 0}
-                               for k, v in self._histograms.items()},
+                "histograms": {k: list(v) for k, v in self._histograms.items()},
             }
+        # Format histograms outside lock
+        return {
+            "counters": state["counters"],
+            "gauges": state["gauges"],
+            "histograms": {
+                k: {
+                    "count": len(v),
+                    "sum": sum(v),
+                    "avg": sum(v) / len(v) if v else 0,
+                }
+                for k, v in state["histograms"].items()
+            },
+        }
 
 
 metrics = MetricsCollector()
